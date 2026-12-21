@@ -103,8 +103,12 @@ def ajustar(dib, txt, tam_max, ancho_max, espacio):
     return tam
 
 
-def detalles_disco(capa, titulo, etiqueta_roja=False):
-    """Surcos, etiqueta central y textos encima de un disco ya pintado (RGBA)."""
+def detalles_disco(capa, titulo, etiqueta_roja=False, solo_titulo=False):
+    """Surcos, etiqueta central y textos encima de un disco ya pintado (RGBA).
+
+    Con solo_titulo el disco lleva únicamente el nombre de la pista: sin letras en la
+    etiqueta, sin «AM» y sin «33 1/3». Así van los discos de los capítulos sin foto.
+    """
     d = ImageDraw.Draw(capa)
     c = LADO // 2
     for r in range(70, R, 41):                  # surcos tenues
@@ -114,24 +118,27 @@ def detalles_disco(capa, titulo, etiqueta_roja=False):
     re = 52
     if etiqueta_roja:
         d.ellipse((c - re, c - re, c + re, c + re), fill=ROJO + (255,))
-        texto_centrado(d, (c, c - 26), "CORRER, BRINCAR,", 8, NEGRO + (255,), 0.12)
-        texto_centrado(d, (c, c - 15), "VIVIR", 8, NEGRO + (255,), 0.12)
-        texto_centrado(d, (c, c + 22), "ALFONSO MARTÍN", 7, NEGRO + (200,), 0.16)
+        if not solo_titulo:
+            texto_centrado(d, (c, c - 26), "CORRER, BRINCAR,", 8, NEGRO + (255,), 0.12)
+            texto_centrado(d, (c, c - 15), "VIVIR", 8, NEGRO + (255,), 0.12)
+            texto_centrado(d, (c, c + 22), "ALFONSO MARTÍN", 7, NEGRO + (200,), 0.16)
     else:
         d.ellipse((c - re, c - re, c + re, c + re), fill=BLANCO + (255,))
         d.ellipse((c - re + 6, c - re + 6, c + re - 6, c + re - 6), outline=ROJO + (255,), width=2)
         texto_centrado(d, (c, c - 14), "BRINCO", 16, ROJO + (255,), 0.08)
     d.ellipse((c - 5, c - 5, c + 5, c + 5), fill=BLANCO + (255,), outline=(120, 120, 120, 255))
-    texto_centrado(d, (c, c + 165), "AM", 11, (255, 255, 255, 210), 0.5)
-    f = ImageFont.truetype(FUENTE, 24)
-    d.text((c + 150, c + 8), "33", font=f, fill=(255, 255, 255, 235), anchor="lm")
-    f2 = ImageFont.truetype(FUENTE, 11)
-    d.text((c + 186, c), "1", font=f2, fill=(255, 255, 255, 235), anchor="lm")
-    d.text((c + 186, c + 15), "3", font=f2, fill=(255, 255, 255, 235), anchor="lm")
-    d.line((c + 184, c + 8, c + 194, c + 8), fill=(255, 255, 255, 235), width=1)
+    if not solo_titulo:
+        texto_centrado(d, (c, c + 165), "AM", 11, (255, 255, 255, 210), 0.5)
+        f = ImageFont.truetype(FUENTE, 24)
+        d.text((c + 150, c + 8), "33", font=f, fill=(255, 255, 255, 235), anchor="lm")
+        f2 = ImageFont.truetype(FUENTE, 11)
+        d.text((c + 186, c), "1", font=f2, fill=(255, 255, 255, 235), anchor="lm")
+        d.text((c + 186, c + 15), "3", font=f2, fill=(255, 255, 255, 235), anchor="lm")
+        d.line((c + 184, c + 8, c + 194, c + 8), fill=(255, 255, 255, 235), width=1)
     if titulo:
         t = titulo.upper()
-        tam = ajustar(d, t, 22, 300, 0.18)
+        # sin los otros textos, el título puede ir un poco más grande
+        tam = ajustar(d, t, 27 if solo_titulo else 22, 350 if solo_titulo else 300, 0.18)
         texto_centrado(d, (c, c - 160), t, tam, (255, 255, 255, 225), 0.18)
 
 
@@ -186,8 +193,27 @@ def disco_neutro(titulo):
     a = np.clip(a + brillo * 22, 0, 255).astype(np.uint8)
     a = grano(a, 5)
     capa = recorte_circular(a)
-    detalles_disco(capa, titulo, etiqueta_roja=True)
+    detalles_disco(capa, titulo, etiqueta_roja=True, solo_titulo=True)
     return a_fondo(capa)
+
+
+def radio_del_disco(im):
+    """Radio real del disco en una imagen de LADO px sobre fondo claro.
+
+    Un «disco.jpg» ya hecho puede traer el disco más pequeño que R; si se recorta a R queda
+    un aro claro en el borde. Se mide desde afuera hacia adentro, en varias direcciones,
+    dónde termina el fondo claro.
+    """
+    gris = np.array(im.convert("L")).astype(np.int16)
+    c = LADO // 2
+    radios = []
+    for ang in np.linspace(0, 2 * np.pi, 24, endpoint=False):
+        for r in range(R, R // 2, -1):
+            x, y = int(c + r * np.cos(ang)), int(c + r * np.sin(ang))
+            if gris[y, x] < 150:
+                radios.append(r)
+                break
+    return int(np.median(radios)) if radios else R
 
 
 def recortar_disco(im, lado=640):
@@ -195,13 +221,15 @@ def recortar_disco(im, lado=640):
     im = im.convert("RGB")
     if im.size != (LADO, LADO):
         im = cuadrado(im, LADO)
+    r = radio_del_disco(im)
+    r = R if r >= R - 4 else r - 2          # disco más pequeño que lo normal: se recorta a su borde
     m = Image.new("L", (LADO * 4, LADO * 4), 0)
     c = LADO * 2
-    ImageDraw.Draw(m).ellipse((c - 4 * R, c - 4 * R, c + 4 * R, c + 4 * R), fill=255)
+    ImageDraw.Draw(m).ellipse((c - 4 * r, c - 4 * r, c + 4 * r, c + 4 * r), fill=255)
     m = m.resize((LADO, LADO), Image.LANCZOS)
     rgba = im.copy()
     rgba.putalpha(m)
-    caja = (LADO // 2 - R, LADO // 2 - R, LADO // 2 + R, LADO // 2 + R)
+    caja = (LADO // 2 - r, LADO // 2 - r, LADO // 2 + r, LADO // 2 + r)
     return rgba.crop(caja).resize((lado, lado), Image.LANCZOS)
 
 
