@@ -559,16 +559,22 @@ if (L.musica_intro) { $('#musica-intro').hidden = false; $('#musica-intro-texto'
 document.addEventListener('click', e => { const b = e.target.closest('.casc'); if (!b) return; $('#nota-texto').textContent = P[b.dataset.p].cascarillas[+b.dataset.k].nota; $('#nota').classList.add('abierta'); });
 $('#cerrar-nota').onclick = () => $('#nota').classList.remove('abierta');
 
-/* ---------- tamaño de letra: normal, grande, más grande ---------- */
-const LETRAS = [1, 1.16, 1.32], NOMBRES = ['normal', 'grande', 'más grande'];
-let letra = 0;
-try { letra = Math.max(0, Math.min(LETRAS.length - 1, +localStorage.getItem('cbv-letra') || 0)); } catch (e) {}
+/* ---------- tamaño de letra: A− y A+, seis pasos ---------- */
+const LETRAS = [.9, 1, 1.12, 1.26, 1.42, 1.6], LETRA_NORMAL = 1;
+let letra = LETRA_NORMAL;
+try { const g = localStorage.getItem('cbv-letra-2'); if (g !== null) letra = Math.max(0, Math.min(LETRAS.length - 1, +g || 0)); } catch (e) {}
 function ponerLetra() {
   document.documentElement.style.setProperty('--letra', LETRAS[letra]);
-  $('#letra-btn').setAttribute('aria-label', `Cambiar el tamaño de la letra. Ahora: ${NOMBRES[letra]}`);
-  $('#letra-btn').title = `Tamaño de letra: ${NOMBRES[letra]}`;
+  $('#letra-menos').disabled = letra === 0;
+  $('#letra-mas').disabled = letra === LETRAS.length - 1;
 }
-$('#letra-btn').onclick = () => { letra = (letra + 1) % LETRAS.length; try { localStorage.setItem('cbv-letra', letra); } catch (e) {} ponerLetra(); };
+function cambiarLetra(paso) {
+  letra = Math.max(0, Math.min(LETRAS.length - 1, letra + paso));
+  try { localStorage.setItem('cbv-letra-2', letra); } catch (e) {}
+  ponerLetra();
+}
+$('#letra-menos').onclick = () => cambiarLetra(-1);
+$('#letra-mas').onclick = () => cambiarLetra(1);
 ponerLetra();
 
 /* ---------- teclado y toques fuera ---------- */
