@@ -167,6 +167,14 @@ def main():
     (salida / "datos.js").write_text("window.LIBRO = " + json.dumps(datos, ensure_ascii=False) + ";\n",
                                      encoding="utf-8")
 
+    # version en los enlaces para que el navegador no muestre una copia vieja
+    import time
+    v = str(int(time.time()))
+    ix = salida / "index.html"
+    ix.write_text(ix.read_text(encoding="utf-8")
+                  .replace('src="datos.js"', f'src="datos.js?v={v}"')
+                  .replace('src="libro.js"', f'src="libro.js?v={v}"'), encoding="utf-8")
+
     print(f"Libro armado: {len(caps)} pistas.")
     for c in caps:
         fotos = len([d for d in c["discos"] if "neutro" not in d])
