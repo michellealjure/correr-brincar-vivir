@@ -239,23 +239,28 @@ $('#r-btn').onclick = () => {
 };
 function apagarMusica() { $('#repro').classList.remove('visible'); callarZara(); pausarYT(); $('#yt-card').classList.remove('visible'); modo = null; }
 
-/* ---------- atleta del brinco: corre y brinca, dibujado cuadro a cuadro ---------- */
+/* ---------- atleta del brinco: silueta de píxeles que corre y brinca ----------
+   Mismo diseño de la tira original (silueta negra punteada que se vuelve de píxeles
+   grandes en el aire), pero calculada cuadro a cuadro para que el movimiento sea continuo. */
 const atleta = (() => {
-  const cv = $('#atleta'), W = 88, H = 92, SUELO = H - 7;
+  const cv = $('#atleta'), W = 72, H = 82, SUELO = H - 3;
   const ctx = cv.getContext('2d');
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr;
+  const chico = document.createElement('canvas'), cc = chico.getContext('2d', { willReadFrequently:true });
   const rad = g => g * Math.PI / 180, TAU = Math.PI * 2;
   const suave = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  const MUSLO = 15, PIERNA = 15, PIE = 5.5, TORSO = 21, BRAZO = 10.5, ANTE = 10, CAB = 5.6;
-  const CICLO = 640, RONDA = 3400, SALTO_EN = 1450, SALTO_DURA = 1250, ALTO = 24;
+  const MUSLO = 12.5, PIERNA = 12.5, PIE = 4.6, TORSO = 17, BRAZO = 8.6, ANTE = 8, CAB = 4.3;
+  const CICLO = 640, RONDA = 3400, SALTO_EN = 1450, SALTO_DURA = 1250, ALTO = 21;
+  const FINO = 1.25, GRUESO = 4.75;   // tamaño del píxel: corriendo y en lo más alto del brinco
   // Ángulos en grados desde la vertical hacia abajo; positivo = hacia adelante.
   // t = muslo, k = flexión de rodilla, a = brazo, e = flexión del codo, tor = inclinación del torso.
   function correr(p) {
     const s = Math.sin(TAU * p);
-    const pierna = q => ({ t: 24 + 52 * Math.sin(TAU * q), k: 14 + 104 * Math.pow((1 + Math.cos(TAU * (q - .08))) / 2, .9) });   // rodilla arriba con la pierna recogida; se estira al pisar
+    // rodilla arriba con la pierna recogida; se estira al pisar
+    const pierna = q => ({ t: 24 + 52 * Math.sin(TAU * q), k: 14 + 104 * Math.pow((1 + Math.cos(TAU * (q - .12))) / 2, 1.6) });
     const a = pierna(p), b = pierna(p + .5);
-    return { tor:9, t1:a.t, k1:a.k, t2:b.t, k2:b.k, a1:6 - 44 * s, e1:85, a2:6 + 44 * s, e2:85, alt:3 * s * s };
+    return { tor:11, t1:a.t, k1:a.k, t2:b.t, k2:b.k, a1:6 - 44 * s, e1:85, a2:6 + 44 * s, e2:85, alt:2.4 * s * s, px:FINO };
   }
   const CLAVES = [
     [.16, { tor:32, t1:72, k1:118, t2:48, k2:112, a1:-55, e1:25, a2:-45, e2:25 }],   // se agacha
@@ -271,6 +276,8 @@ const atleta = (() => {
     for (const c in A) o[c] = A[c] + (B[c] - A[c]) * w;
     const s = (u - .3) / .5;
     o.alt = s > 0 && s < 1 ? ALTO * 4 * s * (1 - s) : 0;
+    const g = (u - .14) / .78;   // los píxeles crecen al despegar y vuelven al caer
+    o.px = FINO + (GRUESO - FINO) * (g > 0 && g < 1 ? Math.pow(Math.sin(Math.PI * g), 1.1) : 0);
     return o;
   }
   function pose(t) {
@@ -283,29 +290,34 @@ const atleta = (() => {
   }
   const punta = (o, largo, g) => ({ x:o.x + largo * Math.sin(rad(g)), y:o.y + largo * Math.cos(rad(g)) });
   function pierna(t, k) { const o = { x:0, y:0 }, rod = punta(o, MUSLO, t), tob = punta(rod, PIERNA, t - k), pie = punta(tob, PIE, t - k + 82 - k * .25); return [o, rod, tob, pie]; }
-  function trazo(pts, grosor, dx, dy) {
-    ctx.lineWidth = grosor; ctx.beginPath();
-    pts.forEach((p, i) => i ? ctx.lineTo(p.x + dx, p.y + dy) : ctx.moveTo(p.x + dx, p.y + dy));
-    ctx.stroke();
+  // la silueta completa, en negro, sobre el contexto c
+  function silueta(c, P) {
+    const p1 = pierna(P.t1, P.k1), p2 = pierna(P.t2, P.k2);
+    const bajo = Math.max(p1[2].y, p1[3].y, p2[2].y, p2[3].y) + 1.6;
+    const cx = W / 2 - 2, cy = SUELO - bajo - P.alt;
+    const O = { x:0, y:0 }, hombro = punta(O, -TORSO, -P.tor), cab = punta(hombro, -(CAB + 3.2), -P.tor - 8);
+    const tramo = (a, b, g) => { c.lineWidth = g; c.beginPath(); c.moveTo(cx + a.x, cy + a.y); c.lineTo(cx + b.x, cy + b.y); c.stroke(); };
+    c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = '#000';
+    for (const p of [p2, p1]) { tramo(p[0], p[1], 5.8); tramo(p[1], p[2], 4.2); tramo(p[2], p[3], 3); }
+    tramo(O, hombro, 7.2); tramo(hombro, cab, 3.4);
+    c.beginPath(); c.ellipse(cx + cab.x, cy + cab.y, CAB, CAB * 1.12, rad(P.tor), 0, TAU); c.fill();
+    for (const [a, e] of [[P.a2, P.e2], [P.a1, P.e1]]) { const codo = punta(hombro, BRAZO, a), mano = punta(codo, ANTE, a + e); tramo(hombro, codo, 3.6); tramo(codo, mano, 3); }
   }
   function dibujar(P) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const p1 = pierna(P.t1, P.k1), p2 = pierna(P.t2, P.k2);
-    const bajo = Math.max(p1[2].y, p1[3].y, p2[2].y, p2[3].y) + 2.6;
-    const cx = W / 2 - 3, cy = SUELO - bajo - P.alt;
-    const hombro = punta({ x:0, y:0 }, -TORSO, -P.tor), cab = punta(hombro, -(CAB + 2.5), -P.tor - 6);
-    const brazo = (a, e) => { const codo = punta(hombro, BRAZO, a), mano = punta(codo, ANTE, a + e); return [hombro, codo, mano]; };
-    // sombra en el piso: se encoge cuando brinca
-    const f = 1 - Math.min(1, P.alt / ALTO) * .55;
-    ctx.fillStyle = 'rgba(13,13,13,.13)'; ctx.beginPath(); ctx.ellipse(cx + 2, SUELO + 2, 17 * f, 2.6 * f, 0, 0, TAU); ctx.fill();
-    // lado de atrás, más claro para que se lean las piernas
-    ctx.strokeStyle = '#8b8883';
-    trazo(brazo(P.a2, P.e2), 4, cx, cy); trazo(p2, 5.2, cx, cy);
-    ctx.strokeStyle = ctx.fillStyle = '#0D0D0D';
-    trazo([{ x:0, y:0 }, hombro], 7.6, cx, cy);
-    ctx.beginPath(); ctx.arc(cx + cab.x, cy + cab.y, CAB, 0, TAU); ctx.fill();
-    trazo(p1, 5.2, cx, cy); trazo(brazo(P.a1, P.e1), 4, cx, cy);
+    // 1) la silueta se dibuja pequeña: cada punto del lienzo chico es un píxel del muñeco
+    const px = Math.round(P.px * 4) / 4, n = Math.ceil(W / px), m = Math.ceil(H / px);
+    if (chico.width !== n || chico.height !== m) { chico.width = n; chico.height = m; }
+    cc.setTransform(1 / px, 0, 0, 1 / px, 0, 0); cc.clearRect(0, 0, W + px, H + px);
+    silueta(cc, P);
+    const d = cc.getImageData(0, 0, n, m).data;
+    // 2) se pinta en cuadritos: lleno si el píxel está cubierto, un punto si está en el borde
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#0D0D0D';
+    const ajustar = v => Math.round(v * dpr) / dpr, punto = Math.max(1 / dpr, ajustar(px * .5)), margen = (px - punto) / 2;
+    for (let y = 0; y < m; y++) for (let x = 0; x < n; x++) {
+      const a = d[(y * n + x) * 4 + 3];
+      if (a > 140) { const x0 = ajustar(x * px), y0 = ajustar(y * px); ctx.fillRect(x0, y0, ajustar((x + 1) * px) - x0, ajustar((y + 1) * px) - y0); }   // sin rendijas entre cuadritos
+      else if (a > 55) ctx.fillRect(ajustar(x * px + margen), ajustar(y * px + margen), punto, punto);
+    }
   }
   let raf = 0, t0 = 0;
   const cuadro = ts => { dibujar(pose(ts - t0)); raf = requestAnimationFrame(cuadro); };

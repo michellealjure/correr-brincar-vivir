@@ -33,8 +33,11 @@ a { color:inherit; }
 #portada.activa { display:flex; }
 .port-arriba { padding:28px 24px 0; position:relative; z-index:2; }
 .port-arriba h1 { font-size:clamp(34px, 10vw, 64px); line-height:.95; margin:0; letter-spacing:-.01em; }
-.port-tit > p { margin:10px 0 0; font-style:italic; font-size:17px; }
-.reproducir { margin-top:22px; }
+/* en celular el botón va al lado del nombre del autor; si no cabe, baja a la línea siguiente */
+.port-tit { display:flex; flex-wrap:wrap; align-items:center; gap:14px 12px; }
+.port-tit h1 { flex:0 0 100%; }
+.port-tit > p { margin:0; font-style:italic; font-size:17px; }
+.reproducir { margin-left:auto; padding:13px 15px; font-size:12px; gap:10px; }
 .reproducir svg { width:11px; height:13px; }
 .port-manif { margin-top:28px; max-width:30em; border-left:3px solid var(--rojo); padding-left:14px; }
 .port-manif p { margin:0 0 8px; font-size:15.5px; line-height:1.5; }
@@ -169,7 +172,7 @@ body.con-barra .pantalla { padding-top:55px; }
 #brinco .vinilo { width:min(74vw, 48vh, 440px); }
 #brinco .dest { text-align:center; margin-top:18px; min-height:70px; }
 #brinco .dest .etq { color:var(--rojo); }
-.atleta { display:block; width:88px; height:92px; margin:0 auto 2px; }
+.atleta { display:block; width:72px; height:82px; margin:0 auto 4px; }
 #brinco .dest .av { font-size:clamp(30px, 8vw, 48px); margin-top:6px; opacity:0; transition:opacity .5s; }
 #brinco .dest.listo .av { opacity:1; }
 #brinco .saltar { position:absolute; right:18px; top:16px; }
@@ -222,18 +225,22 @@ body.con-barra .pantalla { padding-top:55px; }
 /* ---------- COMPUTADOR ---------- */
 @media (min-width:900px) {
   #portada { display:none; }
-  #portada { --dd:min(34vw, 54vh); }
-  #portada.activa { display:grid; grid-template-columns:1fr 1fr; min-height:100vh; }
-  /* tres filas: la del medio (título y botón) queda centrada a la altura del disco */
-  .port-arriba { padding:40px 48px; display:grid; grid-template-rows:1fr auto 1fr; justify-items:start; }
-  .port-tit { grid-row:2; }
-  .port-manif { grid-row:3; align-self:end; margin-top:24px; max-width:400px; }
+  /* --eje: altura del eje que comparten título, disco y lista. --corte: dónde empieza el rojo. */
+  #portada { --dd:min(31vw, 58vh); --eje:41%; --corte:44%; }
+  #portada.activa { display:grid; grid-template-columns:var(--corte) 1fr; min-height:max(100vh, 560px); }
+  /* el título con el botón se centra sobre el eje, a la misma altura que el centro del disco */
+  .port-arriba { padding:0; }
+  .port-tit { display:block; position:absolute; left:48px; top:var(--eje); transform:translateY(-50%); }
+  .port-tit > p { margin:10px 0 0; }
+  .reproducir { margin:22px 0 0; padding:16px 22px; font-size:13px; gap:12px; }
+  .port-manif { position:absolute; left:48px; bottom:40px; margin:0; max-width:min(400px, calc(100% - 96px)); }
   .port-pie:empty { display:none; }
   #portada .funda .lista { margin-bottom:0; }
   #portada .port-pie { margin-top:16px; }
   .port-arriba h1 { font-size:clamp(44px, min(5.6vw, 10vh), 76px); }
-  .port-disco { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:var(--dd); margin:0; }
+  .port-disco { position:absolute; left:var(--corte); top:var(--eje); transform:translate(-50%,-50%); width:var(--dd); margin:0; }
   .funda { padding:48px; display:flex; flex-direction:column; justify-content:center; }
+  #portada .funda { padding-bottom:calc(48px + 18vh); }   /* centra la lista sobre el mismo eje (41 %) */
   .funda .lista { max-width:480px; margin-left:auto; width:100%; }
   .funda .port-pie { max-width:480px; margin-left:auto; width:100%; }
   .lista li { font-size:26px; }
@@ -264,10 +271,10 @@ body.con-barra .pantalla { padding-top:55px; }
 #yt-card iframe { width:100%; height:100%; display:block; border:0; }
 .cuerpo h3 { font-size:1em; }
 @media (min-width:900px) {
-  #portada.muchas { --dd:min(26vw, 42vh); }
+  #portada.muchas { --dd:min(30vw, 52vh); }
   /* la lista nunca se mete debajo del disco */
-  #portada .funda .lista, #portada .funda .port-pie { max-width:min(480px, calc(50vw - var(--dd) / 2 - 72px)); }
-  #portada.muchas .funda .lista, #portada.muchas .funda .port-pie { max-width:min(380px, calc(50vw - var(--dd) / 2 - 72px)); }
+  #portada .funda .lista, #portada .funda .port-pie { max-width:min(480px, calc(56vw - var(--dd) / 2 - 72px)); }
+  #portada.muchas .funda .lista, #portada.muchas .funda .port-pie { max-width:min(380px, calc(56vw - var(--dd) / 2 - 72px)); }
 }
 </style>
 </head>
@@ -401,7 +408,7 @@ body.con-barra .pantalla { padding-top:55px; }
 <div id="brinco" role="dialog" aria-label="Brinco">
   <button class="etq saltar" id="saltar">Saltar →</button>
   <div class="vinilo vin"><img id="v-img" alt=""></div>
-  <div class="dest" id="dest"><canvas class="atleta" id="atleta" width="88" height="92" aria-hidden="true"></canvas><p class="etq" id="dest-etq">Buscando otra pista…</p><p class="av" id="dest-tit"></p></div>
+  <div class="dest" id="dest"><canvas class="atleta" id="atleta" width="72" height="82" aria-hidden="true"></canvas><p class="etq" id="dest-etq">Buscando otra pista…</p><p class="av" id="dest-tit"></p></div>
 </div>
 
 <div id="nota" role="dialog" aria-label="Cascarilla">
