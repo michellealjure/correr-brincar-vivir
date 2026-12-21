@@ -46,7 +46,8 @@ a { color:inherit; }
 /* El disco va dentro de un círculo fijo que lo recorta: algunas imágenes traen un aro claro
    en el borde y, al girar y cambiar de foto, ese aro se veía como un parpadeo blanco. */
 .vin { position:relative; aspect-ratio:1; border-radius:50%; overflow:hidden; isolation:isolate; background:var(--negro); }
-.vin img { position:absolute; left:-3.9%; top:-3.9%; width:107.8%; height:107.8%; max-width:none; display:block; will-change:transform; }
+.vin img { position:absolute; left:0; top:0; width:100%; height:100%; max-width:none; display:block; will-change:transform; }
+.vin img.aro { left:-3.75%; top:-3.75%; width:107.5%; height:107.5%; }   /* imagen con aro claro: se agranda para que el aro quede fuera del círculo */
 /* En celular la franja roja empieza justo en el centro del disco */
 .port-disco { position:relative; z-index:3; width:var(--d); margin:34px auto calc(var(--d) / -2); }
 .port-disco .flota { animation:flotar 7s ease-in-out infinite; }
@@ -94,8 +95,8 @@ body.con-barra .pantalla { padding-top:55px; }
 .menu-btn[aria-expanded="true"] .hamb i:nth-child(1) { transform:translateY(6px) rotate(45deg); }
 .menu-btn[aria-expanded="true"] .hamb i:nth-child(2) { opacity:0; }
 .menu-btn[aria-expanded="true"] .hamb i:nth-child(3) { transform:translateY(-6px) rotate(-45deg); }
-#menu { position:fixed; top:55px; right:0; z-index:19; width:min(100vw, 420px); max-height:calc(100svh - 55px); overflow:auto; background:var(--rojo); padding:20px 22px 26px; transform:translateX(102%); transition:transform .5s var(--lento); box-shadow:-20px 0 40px -30px rgba(13,13,13,.5); }
-#menu.abierto { transform:none; }
+#menu { position:fixed; top:55px; right:0; z-index:19; width:min(100vw, 420px); max-height:calc(100svh - 55px); overflow:auto; background:var(--rojo); padding:20px 22px 26px; transform:translateX(102%); transition:transform .5s var(--lento); }
+#menu.abierto { transform:none; box-shadow:-20px 0 40px -30px rgba(13,13,13,.5); }
 #menu .recorrido { display:flex; align-items:center; gap:14px; text-decoration:none; padding:4px 0 18px; margin-bottom:16px; border-bottom:1px solid rgba(13,13,13,.4); }
 #menu .recorrido .mini { width:46px; height:46px; flex:none; }
 #menu .recorrido .av { font-size:22px; }
@@ -109,10 +110,16 @@ body.con-barra .pantalla { padding-top:55px; }
 
 /* ---------- PISTA ---------- */
 .pista-cab { max-width:1080px; margin:0 auto; padding:28px 24px 8px; display:grid; gap:26px; }
-.foto { width:min(80vw, 420px); margin:0 auto; animation:flotar 8s ease-in-out infinite; }
-.foto img { width:100%; display:block; box-shadow:0 22px 40px -22px rgba(13,13,13,.45); }
+/* --r es ancho/alto de la imagen (lo pone libro.js): el marco guarda su sitio antes de que cargue,
+   así el texto no salta, y la imagen entra con un fundido */
+.foto { width:min(80vw, 420px, calc(58svh * var(--r, .75))); aspect-ratio:var(--r, .75); margin:0 auto; animation:flotar 8s ease-in-out infinite; }
+.foto img { width:100%; height:100%; object-fit:cover; display:block; box-shadow:0 22px 40px -22px rgba(13,13,13,.45); opacity:0; transition:opacity .8s var(--lento); }
+.foto img.lista { opacity:1; }
 .pista-cab .meta { color:var(--rojo); margin:0 0 10px; }
-.pista-cab h2 { font-size:clamp(44px, 12vw, 88px); line-height:.92; margin:0; letter-spacing:-.02em; overflow-wrap:anywhere; }
+/* --pal es el número de letras de la palabra más larga del título (lo pone libro.js):
+   el tamaño baja lo necesario para que ninguna palabra se parta */
+.pista-cab h2 { --tope:clamp(44px, 12vw, 88px); font-size:min(var(--tope), calc((100vw - 52px) / (var(--pal, 8) * .64))); line-height:.92; margin:0; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.pista-cab h2.largo { --tope:clamp(30px, 8.4vw, 54px); line-height:1; }   /* títulos de muchas palabras */
 .pista-cab .tiempo { margin:14px 0 0; color:var(--negro); opacity:.7; }
 .texto { max-width:620px; margin:0 auto; padding:20px 24px 0; font-size:19px; line-height:1.68; }
 .texto p { margin:0 0 1.15em; }
@@ -153,6 +160,7 @@ body.con-barra .pantalla { padding-top:55px; }
 #disco .grande svg { width:100%; max-width:520px; display:block; margin:0 auto; }
 .funda.mapa { padding:26px 22px; flex:none; }
 .funda.mapa .lista li { font-size:clamp(18px, 5vw, 28px); }
+.funda.mapa .lista.muchas li { font-size:clamp(15px, 4.2vw, 21px); }
 .funda.mapa .lista button { display:flex; width:100%; align-items:baseline; gap:10px; text-align:left; text-transform:uppercase; }
 .funda.mapa .lista li.leida { opacity:.55; }
 .funda.mapa .lista li.bloq { opacity:.55; }
@@ -226,18 +234,22 @@ body.con-barra .pantalla { padding-top:55px; }
 @media (min-width:900px) {
   #portada { display:none; }
   /* --eje: altura del eje que comparten título, disco y lista. --corte: dónde empieza el rojo. */
-  #portada { --dd:min(31vw, 58vh); --eje:41%; --corte:44%; }
+  /* --a: ancho libre a la izquierda del disco. --col: columna del título, centrada en ese ancho. */
+  #portada { --dd:min(31vw, 58vh); --eje:41%; --corte:44%; --a:calc(44vw - var(--dd) / 2);
+    --col:min(clamp(220px, calc(var(--a) * .76), 520px), calc(var(--a) - 64px)); --izq:calc((var(--a) - var(--col)) / 2); }
   #portada.activa { display:grid; grid-template-columns:var(--corte) 1fr; min-height:max(100vh, 560px); }
   /* el título con el botón se centra sobre el eje, a la misma altura que el centro del disco */
   .port-arriba { padding:0; }
-  .port-tit { display:block; position:absolute; left:48px; top:var(--eje); transform:translateY(-50%); }
-  .port-tit > p { margin:10px 0 0; }
-  .reproducir { margin:22px 0 0; padding:16px 22px; font-size:13px; gap:12px; }
-  .port-manif { position:absolute; left:48px; bottom:40px; margin:0; max-width:min(400px, calc(100% - 96px)); }
+  /* el título crece con la pantalla: llena su columna, con tope por la altura */
+  .port-tit { display:block; position:absolute; left:var(--izq); top:var(--eje); transform:translateY(-50%); font-size:min(calc(var(--col) * .27), 15vh); }
+  .port-tit > p { margin:.14em 0 0; font-size:clamp(17px, .24em, 26px); }
+  .reproducir { margin:max(22px, .3em) 0 0; padding:16px 22px; font-size:13px; gap:12px; }
+  /* el manifiesto empieza en el mismo borde que el título y puede extenderse por debajo del disco */
+  .port-manif { position:absolute; left:var(--izq); bottom:40px; margin:0; max-width:min(30em, calc(100% - var(--izq) - 40px)); }
   .port-pie:empty { display:none; }
   #portada .funda .lista { margin-bottom:0; }
   #portada .port-pie { margin-top:16px; }
-  .port-arriba h1 { font-size:clamp(44px, min(5.6vw, 10vh), 76px); }
+  .port-arriba h1 { font-size:1em; }
   .port-disco { position:absolute; left:var(--corte); top:var(--eje); transform:translate(-50%,-50%); width:var(--dd); margin:0; }
   .funda { padding:48px; display:flex; flex-direction:column; justify-content:center; }
   #portada .funda { padding-bottom:calc(48px + 18vh); }   /* centra la lista sobre el mismo eje (41 %) */
@@ -245,7 +257,8 @@ body.con-barra .pantalla { padding-top:55px; }
   .funda .port-pie { max-width:480px; margin-left:auto; width:100%; }
   .lista li { font-size:26px; }
   .pista-cab { grid-template-columns:1fr 1fr; align-items:center; padding-top:56px; gap:56px; }
-  .foto { width:100%; max-width:460px; }
+  .foto { width:min(100%, 460px, calc(66vh * var(--r, .75))); }
+  .pista-cab h2 { font-size:min(var(--tope), calc(min(484px, 50vw - 76px) / (var(--pal, 8) * .64))); }
   #disco .caja { grid-template-columns:1.1fr .9fr; align-items:start; }
   #disco .cab { grid-column:1 / -1; }
 }

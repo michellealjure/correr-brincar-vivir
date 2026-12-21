@@ -17,6 +17,35 @@ const PF = ['pf_01_triatlon.webp', 'pf_06_mar.webp', 'pf_13_acrobacia.webp', 'pf
 const conFoto = d => !/neutro/.test(d);
 const GIROS = [...new Set([...PISTAS.flatMap(p => p.discos.filter(conFoto)), ...(CENTRO ? CENTRO.discos.filter(conFoto) : []), ...PF])];
 
+/* Cada imagen se carga una vez y se anota su tamaño y, si es un disco, si trae un aro claro
+   en el borde (algunos discos con foto lo traen; los demás no). */
+const IMG = new Map();
+function conocer(src) {
+  if (!IMG.has(src)) IMG.set(src, new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      const o = { w: im.naturalWidth, h: im.naturalHeight, aro: false };
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const x = c.getContext('2d'); x.drawImage(im, 0, 0, 64, 64);
+        const d = x.getImageData(62, 32, 1, 1).data;   // un punto casi en el borde derecho
+        o.aro = d[3] > 200 && d[0] + d[1] + d[2] > 480;
+      } catch (e) {}
+      IMG.get(src).dato = o; res(o);
+    };
+    im.onerror = () => res({ w: 1, h: 1, aro: false });
+    im.src = src;
+  }));
+  return IMG.get(src);
+}
+// pone un disco en su <img>, agrandado solo si trae aro
+function ponerDisco(img, src) {
+  const p = conocer(src);
+  img.classList.toggle('aro', !!(p.dato && p.dato.aro));
+  img.src = src;
+  if (!p.dato) p.then(o => { if (img.getAttribute('src') === src) img.classList.toggle('aro', o.aro); });
+}
+
 const minutos = id => Math.max(1, Math.round(P[id].palabras / 200));
 const dos = n => String(n).padStart(2, '0');
 
@@ -160,9 +189,19 @@ function abrirPista(id) {
   const vuelta = orden.indexOf(id) + 1;
   const img = $('#p-foto');
   clearInterval(cabeceraT);
-  $('.pista-cab .foto').classList.toggle('neutra', !p.foto);
-  img.src = p.foto || p.discos[0];
+  const marco = $('.pista-cab .foto'), url = p.foto || p.discos[0];
+  marco.classList.toggle('neutra', !p.foto);
+  img.classList.remove('lista'); img.removeAttribute('src');
   img.alt = p.foto ? `Foto de la pista ${p.titulo}` : '';
+  marco.style.setProperty('--r', p.foto ? .75 : 1);   // sitio reservado mientras llega la imagen
+  conocer(url).then(o => {
+    if (actual !== id) return;
+    marco.style.setProperty('--r', o.w / o.h);
+    img.src = url;
+    (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => { if (actual === id) img.classList.add('lista'); });
+  });
+  $('#p-titulo').classList.toggle('largo', p.titulo.length > 16);
+  $('#p-titulo').style.setProperty('--pal', Math.max(...p.titulo.split(/\s+/).map(x => x.length)));
   $('#p-meta').textContent = `Lado A · Pista ${dos(vuelta)}`;
   $('#p-titulo').textContent = p.titulo;
   $('#p-tiempo').textContent = `${minutos(id)} min de lectura · vuelta ${vuelta} de ${N}`;
@@ -337,11 +376,11 @@ function brinco(destino) {
   const dest = destino || siguienteAzar();
   const discosDest = dest === 'centro' ? (CENTRO && CENTRO.discos.length ? CENTRO.discos : PF.slice(0, 1)) : P[dest].discos;
   const ov = $('#brinco'), img = $('#v-img');
-  discosDest.forEach(s => { new Image().src = s; });
+  if (dest !== 'centro' && P[dest].foto) conocer(P[dest].foto);   // la foto de la cabecera llega lista
   const pool = GIROS.filter(g => !discosDest.includes(g));
   const fotos = pool.slice().sort(() => Math.random() - .5).slice(0, 12);
   if (!fotos.length) fotos.push(discosDest[0]);
-  img.src = fotos[0]; img.style.transform = 'rotate(0deg)';
+  ponerDisco(img, fotos[0]); img.style.transform = 'rotate(0deg)';
   $('#dest').classList.remove('listo'); $('#dest-etq').textContent = 'Brincando…'; $('#dest-tit').textContent = '';
   ov.classList.add('visible', 'cargando'); requestAnimationFrame(() => ov.classList.add('on'));
   let pasaT;
@@ -365,11 +404,11 @@ function brinco(destino) {
     if (t0 === null) t0 = ts;
     const t = ts - t0, u = Math.min(1, t / GIRO);
     img.style.transform = `rotate(${360 * VUELTAS * (1 - Math.pow(1 - u, 3))}deg)`;
-    while (k < marcas.length && t >= marcas[k]) { k++; img.src = k < fotos.length ? fotos[k] : discosDest[0]; }
+    while (k < marcas.length && t >= marcas[k]) { k++; ponerDisco(img, k < fotos.length ? fotos[k] : discosDest[0]); }
     if (u < 1) raf = requestAnimationFrame(cuadro);
     else if (discosDest.length > 1) {   // varias fotos: pasan una tras otra en el disco
       let j = 0;
-      pasaT = setInterval(() => { j = (j + 1) % discosDest.length; img.src = discosDest[j]; }, PASO);
+      pasaT = setInterval(() => { j = (j + 1) % discosDest.length; ponerDisco(img, discosDest[j]); }, PASO);
     }
   }
   const fin = () => { T.forEach(clearTimeout); atleta.detener(); clearInterval(pasaT); cancelAnimationFrame(raf); ov.classList.remove('on'); setTimeout(() => { ov.classList.remove('visible'); enBrinco = false; }, 450); location.hash = dest === 'centro' ? '#centro' : '#pista/' + dest; };
@@ -379,8 +418,8 @@ function brinco(destino) {
     else { $('#dest-etq').textContent = `Vuelta ${orden.length + 1} de ${N}`; $('#dest-tit').textContent = P[dest].titulo; }
     $('#dest').classList.add('listo');
   }
-  const listo = img.decode ? img.decode() : Promise.resolve();
-  listo.then(arrancar, arrancar);
+  // arranca cuando todas las imágenes del giro están cargadas (o a los 900 ms, lo que pase primero)
+  Promise.all([...fotos, ...discosDest].map(conocer)).then(arrancar, arrancar);
   setTimeout(arrancar, 900);
 }
 $('#btn-brinco').onclick = () => brinco();
@@ -461,7 +500,7 @@ let portadaTurno = 0, pfK = 0;
 function girarPortada() {
   const turno = ++portadaTurno, img = $('#port-img');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  PF.forEach(f => { new Image().src = f; });
+  PF.forEach(conocer);
   function ciclo() {
     if (turno !== portadaTurno) return;
     const fotos = GIROS.slice().sort(() => Math.random() - .5).slice(0, 10);
@@ -471,16 +510,16 @@ function girarPortada() {
     const suma = pesos.reduce((x, y) => x + y, 0); let acum = 0;
     const marcas = pesos.map(p => (acum += p / suma * CAMBIO));
     let t0 = null, k = 0;
-    img.src = fotos[0];
     function cuadro(ts) {
       if (turno !== portadaTurno) return;
       if (t0 === null) t0 = ts;
       const t = ts - t0, u = Math.min(1, t / GIRO);
       img.style.transform = `rotate(${360 * 5 * (1 - Math.pow(1 - u, 3))}deg)`;
-      while (k < marcas.length && t >= marcas[k]) { k++; img.src = k < fotos.length ? fotos[k] : PF[pfK]; }
+      while (k < marcas.length && t >= marcas[k]) { k++; ponerDisco(img, k < fotos.length ? fotos[k] : PF[pfK]); }
       if (u < 1) requestAnimationFrame(cuadro); else setTimeout(ciclo, 3400);
     }
-    requestAnimationFrame(cuadro);
+    // gira cuando las imágenes de esta vuelta ya están cargadas: así ninguna aparece a medias
+    Promise.all([...fotos, PF[pfK]].map(conocer)).then(() => { if (turno !== portadaTurno) return; ponerDisco(img, fotos[0]); requestAnimationFrame(cuadro); });
   }
   setTimeout(ciclo, 1200);
 }
@@ -523,6 +562,6 @@ function ruta() {
 }
 window.addEventListener('hashchange', ruta);
 window.addEventListener('load', () => setTimeout(() => {
-  GIROS.forEach(src => { new Image().src = src; });
+  GIROS.forEach(conocer);
 }, 1500));
 ruta();
