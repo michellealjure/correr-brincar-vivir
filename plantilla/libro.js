@@ -239,6 +239,85 @@ $('#r-btn').onclick = () => {
 };
 function apagarMusica() { $('#repro').classList.remove('visible'); callarZara(); pausarYT(); $('#yt-card').classList.remove('visible'); modo = null; }
 
+/* ---------- atleta del brinco: corre y brinca, dibujado cuadro a cuadro ---------- */
+const atleta = (() => {
+  const cv = $('#atleta'), W = 88, H = 92, SUELO = H - 7;
+  const ctx = cv.getContext('2d');
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  const rad = g => g * Math.PI / 180, TAU = Math.PI * 2;
+  const suave = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const MUSLO = 15, PIERNA = 15, PIE = 5.5, TORSO = 21, BRAZO = 10.5, ANTE = 10, CAB = 5.6;
+  const CICLO = 640, RONDA = 3400, SALTO_EN = 1450, SALTO_DURA = 1250, ALTO = 24;
+  // Ángulos en grados desde la vertical hacia abajo; positivo = hacia adelante.
+  // t = muslo, k = flexión de rodilla, a = brazo, e = flexión del codo, tor = inclinación del torso.
+  function correr(p) {
+    const s = Math.sin(TAU * p);
+    const pierna = q => ({ t: 24 + 52 * Math.sin(TAU * q), k: 14 + 104 * Math.pow((1 + Math.cos(TAU * (q - .08))) / 2, .9) });   // rodilla arriba con la pierna recogida; se estira al pisar
+    const a = pierna(p), b = pierna(p + .5);
+    return { tor:9, t1:a.t, k1:a.k, t2:b.t, k2:b.k, a1:6 - 44 * s, e1:85, a2:6 + 44 * s, e2:85, alt:3 * s * s };
+  }
+  const CLAVES = [
+    [.16, { tor:32, t1:72, k1:118, t2:48, k2:112, a1:-55, e1:25, a2:-45, e2:25 }],   // se agacha
+    [.30, { tor:4,  t1:38, k1:12,  t2:-22, k2:8,  a1:150, e1:15, a2:130, e2:15 }],   // despega
+    [.55, { tor:6,  t1:88, k1:14,  t2:-68, k2:38, a1:115, e1:10, a2:-50, e2:10 }],   // en el aire, zancada abierta
+    [.78, { tor:10, t1:48, k1:22,  t2:-8,  k2:30, a1:50,  e1:40, a2:-10, e2:50 }],   // baja
+    [.88, { tor:24, t1:58, k1:88,  t2:22,  k2:80, a1:20,  e1:60, a2:-25, e2:60 }]    // cae y amortigua
+  ];
+  function saltar(u) {
+    let i = 0; while (i < CLAVES.length - 1 && u > CLAVES[i + 1][0]) i++;
+    const [u0, A] = CLAVES[i], [u1, B] = CLAVES[Math.min(i + 1, CLAVES.length - 1)];
+    const w = u1 > u0 ? suave((u - u0) / (u1 - u0)) : 0, o = {};
+    for (const c in A) o[c] = A[c] + (B[c] - A[c]) * w;
+    const s = (u - .3) / .5;
+    o.alt = s > 0 && s < 1 ? ALTO * 4 * s * (1 - s) : 0;
+    return o;
+  }
+  function pose(t) {
+    const base = correr(t / CICLO), r = t % RONDA;
+    if (r < SALTO_EN || r > SALTO_EN + SALTO_DURA) return base;
+    const u = (r - SALTO_EN) / SALTO_DURA, s = saltar(u);
+    const w = suave(u / .12) * (1 - suave((u - .9) / .1)), o = {};
+    for (const c in base) o[c] = base[c] + (s[c] - base[c]) * w;
+    return o;
+  }
+  const punta = (o, largo, g) => ({ x:o.x + largo * Math.sin(rad(g)), y:o.y + largo * Math.cos(rad(g)) });
+  function pierna(t, k) { const o = { x:0, y:0 }, rod = punta(o, MUSLO, t), tob = punta(rod, PIERNA, t - k), pie = punta(tob, PIE, t - k + 82 - k * .25); return [o, rod, tob, pie]; }
+  function trazo(pts, grosor, dx, dy) {
+    ctx.lineWidth = grosor; ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p.x + dx, p.y + dy) : ctx.moveTo(p.x + dx, p.y + dy));
+    ctx.stroke();
+  }
+  function dibujar(P) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const p1 = pierna(P.t1, P.k1), p2 = pierna(P.t2, P.k2);
+    const bajo = Math.max(p1[2].y, p1[3].y, p2[2].y, p2[3].y) + 2.6;
+    const cx = W / 2 - 3, cy = SUELO - bajo - P.alt;
+    const hombro = punta({ x:0, y:0 }, -TORSO, -P.tor), cab = punta(hombro, -(CAB + 2.5), -P.tor - 6);
+    const brazo = (a, e) => { const codo = punta(hombro, BRAZO, a), mano = punta(codo, ANTE, a + e); return [hombro, codo, mano]; };
+    // sombra en el piso: se encoge cuando brinca
+    const f = 1 - Math.min(1, P.alt / ALTO) * .55;
+    ctx.fillStyle = 'rgba(13,13,13,.13)'; ctx.beginPath(); ctx.ellipse(cx + 2, SUELO + 2, 17 * f, 2.6 * f, 0, 0, TAU); ctx.fill();
+    // lado de atrás, más claro para que se lean las piernas
+    ctx.strokeStyle = '#8b8883';
+    trazo(brazo(P.a2, P.e2), 4, cx, cy); trazo(p2, 5.2, cx, cy);
+    ctx.strokeStyle = ctx.fillStyle = '#0D0D0D';
+    trazo([{ x:0, y:0 }, hombro], 7.6, cx, cy);
+    ctx.beginPath(); ctx.arc(cx + cab.x, cy + cab.y, CAB, 0, TAU); ctx.fill();
+    trazo(p1, 5.2, cx, cy); trazo(brazo(P.a1, P.e1), 4, cx, cy);
+  }
+  let raf = 0, t0 = 0;
+  const cuadro = ts => { dibujar(pose(ts - t0)); raf = requestAnimationFrame(cuadro); };
+  const quieto = () => { cancelAnimationFrame(raf); raf = 0; dibujar(correr(.17)); };
+  function iniciar() {
+    cancelAnimationFrame(raf);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { quieto(); return; }
+    t0 = performance.now(); raf = requestAnimationFrame(cuadro);
+  }
+  return { iniciar, quieto, detener: () => { cancelAnimationFrame(raf); raf = 0; }, pose, dibujar };
+})();
+
 /* ---------- BRINCO ---------- */
 let enBrinco = false, saltarA = null;
 function brinco(destino) {
@@ -253,19 +332,14 @@ function brinco(destino) {
   img.src = fotos[0]; img.style.transform = 'rotate(0deg)';
   $('#dest').classList.remove('listo'); $('#dest-etq').textContent = 'Brincando…'; $('#dest-tit').textContent = '';
   ov.classList.add('visible', 'cargando'); requestAnimationFrame(() => ov.classList.add('on'));
-  const atl = $('#atleta'), verA = i => atl.style.backgroundPosition = `${-44 * i}px 0`;
-  let tA, fa = 0, salto = -1, saltoHecho = false, atletaT, pasaT;
-  verA(0);
+  let pasaT;
+  atleta.quieto();
   const T = [];
   let arrancado = false;
   const GIRO = 3400, CAMBIO = 2500, VUELTAS = 6, PASO = 1100;
   const extra = (discosDest.length - 1) * PASO;
-  const arrancar = () => { if (arrancado) return; arrancado = true; ov.classList.remove('cargando'); tA = performance.now();
-    atletaT = setInterval(() => {
-      if (!saltoHecho && performance.now() - tA >= 2000 && fa === 5) { saltoHecho = true; salto = 6; }
-      if (salto >= 6) { verA(salto); salto = salto < 21 ? salto + 1 : -1; if (salto === -1) fa = 0; return; }
-      fa = (fa + 1) % 6; verA(fa);
-    }, 75);
+  const arrancar = () => { if (arrancado) return; arrancado = true; ov.classList.remove('cargando');
+    atleta.iniciar();
     T.push(setTimeout(() => raf = requestAnimationFrame(cuadro), 350));
     T.push(setTimeout(mostrarDestino, 350 + GIRO - 300));
     T.push(setTimeout(fin, 350 + GIRO + 1300 + extra));
@@ -286,7 +360,7 @@ function brinco(destino) {
       pasaT = setInterval(() => { j = (j + 1) % discosDest.length; img.src = discosDest[j]; }, PASO);
     }
   }
-  const fin = () => { T.forEach(clearTimeout); clearInterval(atletaT); clearInterval(pasaT); cancelAnimationFrame(raf); ov.classList.remove('on'); setTimeout(() => { ov.classList.remove('visible'); enBrinco = false; }, 450); location.hash = dest === 'centro' ? '#centro' : '#pista/' + dest; };
+  const fin = () => { T.forEach(clearTimeout); atleta.detener(); clearInterval(pasaT); cancelAnimationFrame(raf); ov.classList.remove('on'); setTimeout(() => { ov.classList.remove('visible'); enBrinco = false; }, 450); location.hash = dest === 'centro' ? '#centro' : '#pista/' + dest; };
   saltarA = fin;
   function mostrarDestino() {
     if (dest === 'centro') { $('#dest-etq').textContent = 'Ya no quedan pistas: al centro del disco'; $('#dest-tit').textContent = CENTRO ? CENTRO.titulo : ''; }
@@ -437,6 +511,6 @@ function ruta() {
 }
 window.addEventListener('hashchange', ruta);
 window.addEventListener('load', () => setTimeout(() => {
-  [...GIROS, 'media/base/atleta.webp'].forEach(src => { new Image().src = src; });
+  GIROS.forEach(src => { new Image().src = src; });
 }, 1500));
 ruta();
