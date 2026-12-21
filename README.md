@@ -2,6 +2,8 @@
 
 Libro digital de Alfonso Martín. Se lee como un disco: empieza en **Leer**, cada **BRINCO** lleva a otra pista al azar, termina en **Agradecimiento** y llega al centro, **Los tres pilares**.
 
+**Libro en línea:** https://michellealjure.github.io/correr-brincar-vivir/
+
 **Para Alfonso:** lee [COMO-AGREGAR-UN-CAPITULO.md](COMO-AGREGAR-UN-CAPITULO.md).
 
 ## Cómo está armado
@@ -39,5 +41,5 @@ python -m http.server -d _site 8000
 En una página, un bloque **HTML personalizado** con:
 
 ```html
-<iframe src="https://USUARIO.github.io/correr-brincar-vivir/" style="width:100%;height:100vh;border:0" allow="autoplay; fullscreen" title="Correr, brincar, vivir"></iframe>
+<iframe src="https://michellealjure.github.io/correr-brincar-vivir/" style="width:100%;height:100vh;border:0" allow="autoplay; fullscreen" title="Correr, brincar, vivir"></iframe>
 ```
