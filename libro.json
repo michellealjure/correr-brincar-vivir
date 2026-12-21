@@ -1,0 +1,25 @@
+{
+  "titulo": "Correr, brincar, vivir",
+  "autor": "Alfonso Martín",
+  "inicio": "Leer",
+  "final": "Agradecimiento",
+  "playlist": "",
+  "musica_intro": "",
+  "citas": {
+    "Leer": "Las películas, como la vida, requieren de una buena pista musical"
+  },
+  "cascarillas": {
+    "Leer": [
+      {
+        "frase": "el Zaratustra como obertura",
+        "nota": "Es la música que suena desde que bajó la aguja."
+      }
+    ],
+    "Gimnasia": [
+      {
+        "frase": "Rondada, flic flac, flic flac, flic flac, mortal atrás agrupado",
+        "nota": "Ejemplo de cascarilla. Aquí irá un dato, una foto o un recuerdo que Alfonso escoja para esta frase."
+      }
+    ]
+  }
+}
