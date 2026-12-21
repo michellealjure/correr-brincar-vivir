@@ -131,6 +131,7 @@ function mostrar(id) {
   if (id !== 'portada') portadaTurno++;
   cerrarMenu();
   document.body.classList.toggle('con-barra', !['portada', 'uso'].includes(id));
+  document.body.classList.toggle('leyendo', id === 'pista' || id === 'centro');
   mini($('#mini'));
   if (id !== 'pista') $('#vuelta').textContent = id === 'centro' ? 'El centro' : id === 'fin' ? 'Fin del disco' : `Vuelta ${orden.length} / ${N}`;
   document.querySelectorAll('.pantalla').forEach(s => s.classList.toggle('activa', s.id === id));
@@ -557,6 +558,18 @@ if (L.musica_intro) { $('#musica-intro').hidden = false; $('#musica-intro-texto'
 /* ---------- cascarillas ---------- */
 document.addEventListener('click', e => { const b = e.target.closest('.casc'); if (!b) return; $('#nota-texto').textContent = P[b.dataset.p].cascarillas[+b.dataset.k].nota; $('#nota').classList.add('abierta'); });
 $('#cerrar-nota').onclick = () => $('#nota').classList.remove('abierta');
+
+/* ---------- tamaño de letra: normal, grande, más grande ---------- */
+const LETRAS = [1, 1.16, 1.32], NOMBRES = ['normal', 'grande', 'más grande'];
+let letra = 0;
+try { letra = Math.max(0, Math.min(LETRAS.length - 1, +localStorage.getItem('cbv-letra') || 0)); } catch (e) {}
+function ponerLetra() {
+  document.documentElement.style.setProperty('--letra', LETRAS[letra]);
+  $('#letra-btn').setAttribute('aria-label', `Cambiar el tamaño de la letra. Ahora: ${NOMBRES[letra]}`);
+  $('#letra-btn').title = `Tamaño de letra: ${NOMBRES[letra]}`;
+}
+$('#letra-btn').onclick = () => { letra = (letra + 1) % LETRAS.length; try { localStorage.setItem('cbv-letra', letra); } catch (e) {} ponerLetra(); };
+ponerLetra();
 
 /* ---------- teclado y toques fuera ---------- */
 document.addEventListener('keydown', e => {
