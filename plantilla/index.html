@@ -252,7 +252,11 @@ body.con-barra .pantalla { padding-top:55px; }
   .port-arriba h1 { font-size:1em; }
   .port-disco { position:absolute; left:var(--corte); top:var(--eje); transform:translate(-50%,-50%); width:var(--dd); margin:0; }
   .funda { padding:48px; display:flex; flex-direction:column; justify-content:center; }
-  #portada .funda { padding-bottom:calc(48px + 18vh); }   /* centra la lista sobre el mismo eje (41 %) */
+  /* jerarquía de la portada: título, botón, texto y, al final, las pistas.
+     La lista va abajo, apoyada en la misma línea que el manifiesto, y con menos peso. */
+  #portada .funda { justify-content:flex-end; padding-bottom:40px; }
+  #portada .lista li { font-size:22px; }
+  #portada .lista.muchas li { font-size:17px; }
   .funda .lista { max-width:480px; margin-left:auto; width:100%; }
   .funda .port-pie { max-width:480px; margin-left:auto; width:100%; }
   .lista li { font-size:26px; }
