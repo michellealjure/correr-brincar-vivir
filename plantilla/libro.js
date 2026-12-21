@@ -203,7 +203,7 @@ function abrirPista(id) {
   });
   $('#p-titulo').classList.toggle('largo', p.titulo.length > 16);
   $('#p-titulo').style.setProperty('--pal', Math.max(...p.titulo.split(/\s+/).map(x => x.length)));
-  $('#p-meta').textContent = `Lado A · Pista ${dos(PISTAS.indexOf(p) + 1)}`;   // el mismo número que lleva en las listas
+  $('#p-meta').textContent = `Pista ${dos(PISTAS.indexOf(p) + 1)}`;   // el mismo número que lleva en las listas
   $('#p-titulo').textContent = p.titulo;
   $('#p-tiempo').textContent = `${minutos(id)} min de lectura · vuelta ${vuelta} de ${N}`;
   $('#p-texto').innerHTML = textoConDetalles(p);
