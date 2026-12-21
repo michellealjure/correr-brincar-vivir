@@ -202,7 +202,7 @@ function abrirPista(id) {
   });
   $('#p-titulo').classList.toggle('largo', p.titulo.length > 16);
   $('#p-titulo').style.setProperty('--pal', Math.max(...p.titulo.split(/\s+/).map(x => x.length)));
-  $('#p-meta').textContent = `Lado A · Pista ${dos(vuelta)}`;
+  $('#p-meta').textContent = `Lado A · Pista ${dos(PISTAS.indexOf(p) + 1)}`;   // el mismo número que lleva en las listas
   $('#p-titulo').textContent = p.titulo;
   $('#p-tiempo').textContent = `${minutos(id)} min de lectura · vuelta ${vuelta} de ${N}`;
   $('#p-texto').innerHTML = textoConDetalles(p);
@@ -527,10 +527,23 @@ function abrirPortada() {
   listaFunda($('#lista-portada'), false);
   $('#portada').classList.toggle('muchas', N > 7);
   const r = $('#reiniciar'); r.hidden = !orden.length;
+  // si ya empezó a leer, el botón lo devuelve a la última pista que abrió
+  $('#port-btn').href = orden.length ? '#pista/' + orden[orden.length - 1] : '#uso';
+  $('#port-btn-txt').textContent = orden.length ? 'Continuar' : 'Reproducir disco';
   apagarMusica();
   mostrar('portada');
+  ejePortada();
   girarPortada();
 }
+// En computador el disco se pone a la altura del centro del título
+function ejePortada() {
+  const port = $('#portada');
+  if (!port.classList.contains('activa') || !matchMedia('(min-width:900px)').matches) { port.style.removeProperty('--eje'); return; }
+  const a = port.getBoundingClientRect(), t = $('.port-tit').getBoundingClientRect();
+  if (t.height) port.style.setProperty('--eje', (t.top + t.height / 2 - a.top) + 'px');
+}
+window.addEventListener('resize', ejePortada);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(ejePortada);
 $('#reiniciar').onclick = () => { orden = []; guardar(); abrirPortada(); };
 $('#btn-bajar').onclick = () => {
   $('#brazo-uso').style.transform = 'rotate(0deg)';
@@ -544,6 +557,16 @@ if (L.musica_intro) { $('#musica-intro').hidden = false; $('#musica-intro-texto'
 /* ---------- cascarillas ---------- */
 document.addEventListener('click', e => { const b = e.target.closest('.casc'); if (!b) return; $('#nota-texto').textContent = P[b.dataset.p].cascarillas[+b.dataset.k].nota; $('#nota').classList.add('abierta'); });
 $('#cerrar-nota').onclick = () => $('#nota').classList.remove('abierta');
+
+/* ---------- teclado y toques fuera ---------- */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (enBrinco && saltarA) saltarA();
+  cerrarMenu(); $('#nota').classList.remove('abierta');
+});
+document.addEventListener('click', e => {
+  if ($('#menu').classList.contains('abierto') && !e.target.closest('#menu, #menu-btn')) cerrarMenu();
+});
 
 /* ---------- rutas ---------- */
 function ruta() {
